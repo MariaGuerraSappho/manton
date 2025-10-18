@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Mantón</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+  <style>
+    :root {
+      --bg: #0b0b0c;
+      --panel: #111214;
+      --text: #f5f7fa;
+      --muted: #9aa0a6;
+      --aqua: #38e0e0;
+      --gray: #6b7280;
+      --accent: #1b1f24;
+      --danger: #ff4d4f;
+      --ok: #2ecc71;
+    }
+    html, body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Noto Sans", system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      margin: 0; padding: 0;
+      height: 100%;
+    }
+    .app {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      min-height: 100vh;
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 16px 20px; border-bottom: 1px solid #1e2126;
+    }
+    .title {
+      display: flex; align-items: center; gap: 12px;
+      font-weight: 700; letter-spacing: 0.5px;
+    }
+    .ble-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--danger); box-shadow: 0 0 8px rgba(255,77,79,0.4);
+    }
+    .ble-dot.ok { background: var(--ok); box-shadow: 0 0 8px rgba(46,204,113,0.4); }
+    .controls {
+      display: flex; gap: 12px; align-items: center;
+    }
+    button {
+      background: var(--panel); color: var(--text);
+      border: 1px solid #24262b; border-radius: 8px;
+      padding: 10px 14px; cursor: pointer;
+      transition: transform 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+    }
+    button:hover { border-color: #31343a; box-shadow: 0 0 0 4px rgba(56,224,224,0.08); }
+    button.primary { background: #0f1216; border-color: #2a2d33; }
+    main {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 20px;
+      padding: 20px;
+      opacity: 0.5;
+      pointer-events: none;
+      transition: opacity 300ms ease;
+    }
+    main.ready {
+        opacity: 1;
+        pointer-events: auto;
+    }
+    .panel {
+      background: var(--accent); border: 1px solid #1e2126; border-radius: 12px;
+      padding: 16px;
+    }
+    .graph-wrap { display: grid; grid-template-rows: auto 1fr auto; gap: 12px; height: 100%; }
+    .legend { display: flex; gap: 18px; align-items: center; font-size: 12px; color: var(--muted); }
+    .swatch { width: 10px; height: 10px; border-radius: 2px; }
+    .swatch.aqua { background: var(--aqua); box-shadow: 0 0 8px rgba(56,224,224,0.6); }
+    .swatch.gray { background: var(--gray); }
+    .swatch.amber { background: #f59e0b; }
+    .swatch.coral { background: #ff6b6b; }
+    .swatch.lime { background: #22c55e; }
+    canvas { width: 100%; height: 320px; background: #0c0d10; border-radius: 8px; display: block; }
+    .data-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+    .readouts { display: flex; gap: 18px; align-items: center; }
+    .readout { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+    .readout .value { font-size: 16px; color: var(--text); font-weight: 600; }
+    .gate { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+    .gate-led { width: 12px; height: 12px; border-radius: 50%; background: #202227; box-shadow: inset 0 0 6px #000; }
+    .gate-led.on { background: #fff; box-shadow: 0 0 12px rgba(255,255,255,0.9); }
+    .right-wrap { display: grid; grid-template-rows: auto auto 1fr; gap: 16px; }
+    .mapping .item { 
+      display: flex; 
+      flex-direction: column;
+      gap: 4px; 
+      border-bottom: 1px dashed #23262c; 
+      padding: 8px 0;
+    }
+    .dropzone {
+      border: 1px dashed #2b2e35; border-radius: 10px; padding: 14px;
+      color: var(--muted); text-align: center;
+    }
+    .dropzone.drag { border-color: var(--aqua); color: var(--text); box-shadow: 0 0 0 4px rgba(56,224,224,0.08); }
+    footer {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 20px; border-top: 1px solid #1e2126; font-size: 12px; color: var(--muted);
+    }
+    .meter { width: 160px; height: 8px; background: #17191c; border-radius: 999px; overflow: hidden; border: 1px solid #24262b; }
+    .meter .fill { height: 100%; width: 0%; background: var(--aqua); transition: width 80ms linear; box-shadow: 0 0 12px rgba(56,224,224,0.6); }
+    select {
+      background: var(--panel); color: var(--text);
+      border: 1px solid #24262b; border-radius: 8px; padding: 9px 12px;
+    }
+    details.help { font-size: 12px; color: var(--muted); }
+    details.help summary { cursor: pointer; margin: 4px 0 8px; color: var(--text); }
+    details.help ul { margin: 0; padding-left: 18px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="title">
+        <span style="font-size:20px;">Mantón</span>
+        <span id="bleDot" class="ble-dot" aria-label="BLE status"></span>
+      </div>
+      <div class="controls">
+        <button id="startAudio" class="primary">Start Audio</button>
+        <button id="stopAudio">Stop</button>
+        <button id="bleConnect">Connect PiezoXiao</button>
+        <button id="usbConnect">Connect USB</button>
+        <button id="fakeDataBtn">Fake Data</button>
+        <label style="display:flex;align-items:center;gap:6px;">
+          <input id="bypassToggle" type="checkbox"> Bypass
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;">
+          WET <input id="wetSlider" type="range" min="0" max="1" step="0.01" style="width:120px;">
+          <span id="wetVal" style="font-size:12px;color:var(--muted);">0.00</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;">
+          <input id="testToneToggle" type="checkbox"> Test Tone
+        </label>
+        <select id="inputSelect" title="Input" style="min-width:160px;"></select>
+        <select id="outputSelect" title="Output" style="min-width:160px;"></select>
+      </div>
+    </header>
+
+    <div style="display:flex;gap:16px;align-items:center;padding:8px 20px;border-bottom:1px solid #1e2126;">
+      <span>HEARING: <strong id="hearingText">—</strong></span>
+      <span>RNBO Connected: <strong id="rnboConnText">❌</strong></span>
+      <span>Bypass: <strong id="bypassText">Off</strong></span>
+      <span style="display:flex;align-items:center;gap:6px;">In
+        <div class="meter" style="width:100px;"><div id="inLevel" class="fill"></div></div>
+      </span>
+      <span style="display:flex;align-items:center;gap:6px;">Out
+        <div class="meter" style="width:100px;"><div id="outLevel" class="fill"></div></div>
+      </span>
+      <span>XRATE: <span id="xrateText">—</span></span>
+      <span>LATENCY: <span id="latencyText">—</span> ms</span>
+    </div>
+
+    <main>
+      <section class="panel graph-wrap">
+        <div class="legend">
+          <span>Real-time gesture feedback</span>
+        </div>
+        <details class="help">
+          <summary>How to control with your piezo cable</summary>
+          <ul>
+            <li><strong>BEND</strong>: Sustained pressure creates steady envelope - controls filter cutoff, mix levels.</li>
+            <li><strong>SPEED</strong>: How fast you press/release - modulates resonance, modulation depth.</li>
+            <li><strong>SHAKE</strong>: Rapid back-and-forth movements - controls drive, distortion, LFO rates.</li>
+            <li><strong>HIT</strong>: Percussive strikes - triggers delay feedback, ring mod intensity.</li>
+            <li><strong>VIBRATE</strong>: High-frequency shaking - affects flanger depth, chorus width.</li>
+            <li><strong>Gate</strong>: Activates when any significant gesture detected; when off, effects bypass automatically.</li>
+          </ul>
+        </details>
+        <canvas id="graph"></canvas>
+        <div class="data-row">
+          <div class="gate">
+            <div id="gateLed" class="gate-led" aria-label="Gate"></div>
+            <span>Gate</span>
+          </div>
+          <div class="readouts">
+            <div class="readout"><span>env</span><span id="jerkVal" class="value">0.00</span></div>
+            <div class="readout"><span>|d_env|</span><span id="burstVal" class="value">0.00</span></div>
+            <div class="readout"><span>jerk</span><span id="zcrVal" class="value">0.00</span></div>
+          </div>
+        </div>
+        <div style="display: flex; gap: 8px; margin-top: 12px; align-items: center;">
+          <button id="recordBtn" style="padding: 8px 12px;">⏺ Record</button>
+          <button id="stopRecordBtn" style="padding: 8px 12px;" disabled>⏹ Stop</button>
+          <span id="recordStatus" style="font-size: 12px; color: var(--muted);"></span>
+        </div>
+      </section>
+
+      <section class="panel right-wrap">
+        <div class="controls">
+          <button id="randomise" class="primary">Randomise</button>
+          <select id="effectCount" title="Effects" style="margin-left:8px;">
+            <option value="1" selected>1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+          </select>
+          <span id="currentEffectLabel" style="font-size:12px; color: var(--muted); margin-left:8px;">Effect: None</span>
+        </div>
+        <div class="mapping" id="mappingList"></div>
+        <div style="margin-top: 8px; padding: 12px; background: #0f1113; border-radius: 8px; border: 1px solid #24262b;">
+          <div style="font-size: 11px; color: var(--muted); margin-bottom: 6px;">💡 Real-time Parameter Control</div>
+          <div style="font-size: 10px; color: var(--muted); line-height: 1.4;">
+            Your gestures are actively modulating the effect parameters shown above. 
+            Watch the bars move as you interact with the piezo cable. 
+            Hit <strong>Randomise</strong> to generate a new mapping configuration.
+          </div>
+        </div>
+        <div style="margin-top: 12px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <span style="font-size: 12px; color: var(--muted);">Recorded Data</span>
+            <button id="copyDataBtn" style="padding: 6px 10px; font-size: 11px;" disabled>Copy to Clipboard</button>
+          </div>
+          <textarea id="dataDisplay" 
+            readonly 
+            style="width: 100%; min-height: 120px; background: #0c0d10; color: var(--text); 
+                   border: 1px solid #24262b; border-radius: 8px; padding: 8px; 
+                   font-family: 'Space Mono', monospace; font-size: 10px; resize: vertical;"
+            placeholder="Press Record to capture signal data..."></textarea>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div style="display:flex; align-items:center; gap:12px;">
+        <span>Audio</span>
+        <div class="meter"><div id="audioLevel" class="fill"></div></div>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span>CPU</span><span id="cpuText">—</span>
+      </div>
+    </footer>
+  </div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "ble": "./bleHandler.js",
+      "usb": "./usbHandler.js",
+      "viz": "./visualiser.js",
+      "audio": "./audioEngine.js",
+      "ui": "./ui.js",
+      "utils": "./utils.js"
+    }
+  }
+  </script>
+  <script type="module">
+    import { BleHandler } from "ble";
+    import { Visualiser } from "viz";
+    import { AudioEngine } from "audio";
+    import { initUI } from "ui";
+    import { UsbHandler } from "usb";
+
+    // Global error handlers
+    window.addEventListener('unhandledrejection', (event) => {
+      console.error('Unhandled promise rejection:', event.reason);
+      event.preventDefault(); // Prevent default browser behavior
+    });
+
+    window.addEventListener('error', (event) => {
+      console.error('Global error:', event.error);
+    });
+
+    const ble = new BleHandler({ targetName: "PiezoXiao" });
+    const usb = new UsbHandler();
+    const viz = new Visualiser(document.getElementById("graph"));
+    const audio = new AudioEngine();
+
+    const ui = initUI({
+      ble,
+      usb,
+      viz,
+      audio,
+      elements: {
+        bleDot: document.getElementById("bleDot"),
+        bleConnect: document.getElementById("bleConnect"),
+        usbConnect: document.getElementById("usbConnect"),
+        randomise: document.getElementById("randomise"),
+        mappingList: document.getElementById("mappingList"),
+        outputSelect: document.getElementById("outputSelect"),
+        inputSelect: document.getElementById("inputSelect"),
+        gateLed: document.getElementById("gateLed"),
+        jerkVal: document.getElementById("jerkVal"),
+        burstVal: document.getElementById("burstVal"),
+        zcrVal: document.getElementById("zcrVal"),
+        audioLevel: document.getElementById("audioLevel"),
+        cpuText: document.getElementById("cpuText"),
+        startAudio: document.getElementById("startAudio"),
+        stopAudio: document.getElementById("stopAudio"),
+        mainContent: document.querySelector("main"),
+        currentEffectLabel: document.getElementById("currentEffectLabel"),
+        effectCount: document.getElementById("effectCount")
+      }
+    });
+
+    // --- FAKE DATA GENERATOR FOR TESTING ---
+    const fakeDataBtn = document.getElementById('fakeDataBtn');
+    let fakeDataInterval = null;
+    let fakeTime = 0;
+    let fakeEnv = 0, prevEnv = 0, shakePhase = 0;
+
+    function generateFakeData() {
+        fakeTime += 1 / 60;
+        const target = 0.25 + 0.75 * Math.max(0, Math.sin(fakeTime * 0.3));
+        fakeEnv += (target - fakeEnv) * 0.05 + (Math.random() - 0.5) * 0.01;
+        fakeEnv = Math.max(0, Math.min(1, fakeEnv));
+        const d_env = fakeEnv - prevEnv; prevEnv = fakeEnv;
+        shakePhase += 0.4 + 6 * fakeEnv;
+        const shake = Math.abs(Math.sin(shakePhase)) * (fakeEnv > 0.4 ? 0.6 : 0.12);
+        const hit = Math.random() < 0.02 ? 0.6 + 0.4 * Math.random() : 0;
+        const jerk = Math.max(hit, Math.abs(d_env) * 3.5 + (Math.random() < 0.05 ? 0.25 : 0));
+        const burst = Math.max(hit, (shake > 0.55 && Math.random() < 0.1) ? 0.35 : 0);
+        const zcr = shake * (0.6 + 0.4 * Math.random());
+        const gate = (fakeEnv > 0.12 || jerk > 0.2 || burst > 0.2) ? 1 : 0;
+        return { t: performance.now(), env: fakeEnv, d_env, jerk, burst, gate, zcr };
+    }
+
+    function dispatchFakeData() {
+        const data = generateFakeData();
+        // This is the same logic as in the ble/usb data handlers
+        viz.push(data);
+        ui.updateReadouts(data);
+        audio.applyFeatures(data);
+        ui.updateGate(data.gate > 0.5);
+    }
+
+    fakeDataBtn.addEventListener('click', () => {
+        if (fakeDataInterval) {
+            clearInterval(fakeDataInterval);
+            fakeDataInterval = null;
+            fakeDataBtn.textContent = 'Fake Data';
+            fakeDataBtn.classList.remove('primary');
+            // Reset state
+            ui.updateGate(false);
+            audio.setBypass(true);
+        } else {
+            if (!audio.isReady()) {
+                alert("Please start the audio engine first.");
+                return;
+            }
+            fakeDataInterval = setInterval(dispatchFakeData, 1000 / 60); // 60fps
+            fakeDataBtn.textContent = 'Stop Fake Data';
+            fakeDataBtn.classList.add('primary');
+        }
+    });
+    // --- END FAKE DATA ---
+
+    // Wiring BLE data into viz and audio/mapping
+    ble.addEventListener("data", (ev) => {
+      try {
+        const data = ev.detail; // {t, env, d_env, jerk, burst, gate, zcr}
+        viz.push(data);
+        ui.updateReadouts(data);
+        audio.applyFeatures(data);
+        ui.updateGate(data.gate > 0.5);
+      } catch (err) {
+        console.error('Error processing BLE data:', err);
+      }
+    });
+
+    // Auto-bypass on disconnect
+    ble.addEventListener("disconnect", () => {
+      ui.setBleState(false);
+      audio.setBypass(true);
+    });
+
+    ble.addEventListener("connect", () => {
+      ui.setBleState(true);
+      audio.setBypass(false);
+      // First-time audio init on user gesture is handled by UI connect button
+    });
+
+    // Wiring USB data into viz and audio/mapping
+    usb.addEventListener("data", (ev) => {
+      try {
+        const data = ev.detail;
+        viz.push(data); ui.updateReadouts(data); audio.applyFeatures(data); ui.updateGate(data.gate > 0.5);
+      } catch (err) {
+        console.error('Error processing USB data:', err);
+      }
+    });
+    usb.addEventListener("disconnect", () => { ui.setBleState(false); audio.setBypass(true); });
+    usb.addEventListener("connect", () => { ui.setBleState(true); audio.setBypass(false); });
+  </script>
+</body>
+</html>
